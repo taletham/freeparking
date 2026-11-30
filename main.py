@@ -8,6 +8,72 @@ from kivy.uix.label import Label
 from kivy.uix.boxlayout import BoxLayout
 from kivy.graphics import Color, Rectangle
 
+def load_roads(filename):
+    roads = []
+
+    with open(filename, "r") as file:
+        for line in file:
+            line = line.strip()
+
+            if not line or line.startswith("#"):
+                continue
+
+            x, y, width, height = line.split(",")
+
+            roads.append({
+                "x": int(x),
+                "y": int(y),
+                "width": int(width),
+                "height": int(height)
+            })
+
+    return roads
+
+def load_buildings(filename):
+    buildings = []
+
+    with open(filename, "r") as file:
+        for line in file:
+            line = line.strip()
+
+            if not line or line.startswith("#"):
+                continue
+
+            name, x, y, width, height = line.split(",")
+
+            buildings.append({
+                "name": name,
+                "x": int(x),
+                "y": int(y),
+                "width": int(width),
+                "height": int(height)
+            })
+    return buildings
+
+def load_lots(filename):    
+    lots = {}
+
+    with open(filename, "r") as file:
+        for line in file:
+            line = line.strip()
+
+            if not line or line.startswith("#"):
+                continue
+
+            name, x, y, width, height, available, total = line.split(",")
+
+            lots[name] = {               
+                "x": int(x),
+                "y": int(y),
+                "width": int(width),
+                "height": int(height),
+                "available": int(available),
+                "total": int(total)
+            }
+    return lots
+
+
+
 class MapCanvas(Widget):
 
     def __init__(self, **kwargs):
@@ -30,78 +96,43 @@ class MapCanvas(Widget):
 
             Color(0.3, 0.3, 0.3)
 
-            roads = [
-                # x, y, width height
-                (0, 250, 1000, 80),
-                (350, 0, 80, 1200),
-                (350, 600, 300, 60)
-            ]
+            self.roads = load_roads("data/roads.txt")
 
-            for x, y, width, height in roads:
+            for road in self.roads:
                 Rectangle(
-                    pos=(x, y),
-                    size=(width, height)
+                    pos=(road["x"], road["y"]),
+                    size=(road["width"], road["height"])
                 )
 
             #buildings
             Color(0.7, 0.7, 0.7)
 
-            buildings = [
-                #name, x, y, width height
-                (100, 400, 100, 120),
-                (500, 400, 200, 120)
-            ]
+            self.buildings = load_buildings("data/buildings.txt")
 
-            for x, y, width, height in buildings:
+            for building in self.buildings:
+
+                print(building)
+
                 Rectangle(
-                    pos=(x,y),
-                    size=(width, height)
-                )
+                    pos=(building["x"], building["y"]),
+                    size=(building["width"], building["height"])
+                ) 
 
             #lots
-            self.lots = {
-                "Lot A": {
-                    "x": 50,
-                    "y": 50,
-                    "width": 275,
-                    "height": 150,
-                    "available": 42,
-                    "total": 100
-                },
-
-                 "Lot B": {
-                    "x": 500,
-                    "y": 150,
-                    "width": 120,
-                    "height": 60,
-                    "available": 17,
-                    "total": 75
-                },
-
-                "Lot C": {
-                    "x": 150,
-                    "y": 350,
-                    "width": 120,
-                    "height": 60,
-                    "available": 8,
-                    "total": 50
-                },
-
-                 "Lot D": {
-                    "x": 500,
-                    "y": 350,
-                    "width": 120,
-                    "height": 60,
-                    "available": 31,
-                    "total": 60
-                 },
-
-            }
+            self.lots = load_lots("data/lots.txt")
                            
             for name, data in self.lots.items():
-                self.add_lot(name, data["x"], data["y"], data["width"], data["height"])
-        
-    def add_lot(self, name, x, y, width, height):
+                self.add_lot(
+                    name,
+                    data["x"],
+                    data["y"],
+                    data["width"],
+                    data["height"],
+                    data["available"],
+                    data["total"]
+                )
+
+    def add_lot(self, name, x, y, width, height, available, total):
     
         button = Button(
             text=name,
@@ -112,11 +143,13 @@ class MapCanvas(Widget):
         button.bind(
             on_press=lambda instance, lot_name=name:
                 self.lot_clicked(lot_name)
+                
         )
 
         self.add_widget(button)
 
     def lot_clicked(self, name):
+       
         data = self.lots[name]
 
         content = BoxLayout(

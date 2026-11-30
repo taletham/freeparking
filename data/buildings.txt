@@ -1,0 +1,4 @@
+#name, x, y, width, height
+Library,100,400,100,250
+AME,500,400,100,120
+
