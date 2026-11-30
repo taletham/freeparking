@@ -1,5 +1,0 @@
-#name, x, y, width, height, available, total
-Lot A,50,50,275,150,42,100
-Lot B,500,150,120,60,17,50
-Lot C,150,350,120,60,8,50
-Lot D,500,350,120,60,31,60

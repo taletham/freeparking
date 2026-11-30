@@ -1,0 +1,100 @@
+#name, x, y, width, height   (names from the SDSU 2020-2021 campus map key)
+Rodeo Grounds,562,2602,225,105
+Horse Unit,582,2260,50,45
+Design Studio,508,2032,55,80
+Local Foods Education Center,910,2510,95,50
+North Headhouse,1030,2470,55,100
+Plant Science Research Support Center,1338,2630,180,50
+Transportation Services,1682,2622,68,40
+Residential Life Facilities Building,1730,2532,50,35
+Animal Science Arena,908,2200,55,138
+Animal Science Complex,968,2118,170,170
+Animal Resource Wing,1142,2300,82,125
+Animal Disease Research & Diagnostic Laboratory,1230,2125,75,350
+Foundation Seed Conditioning,1388,2112,62,50
+Facilities & Services Customer Service Center,1582,2192,68,75
+Facilities & Services,1588,2110,162,40
+Sanford-Jackrabbit Athletic Complex,2000,2240,375,155
+Dykhouse Student-Athlete Center,2100,2175,100,50
+Dana J. Dykhouse Stadium,1990,1912,280,250
+University Police Department,2288,2118,75,45
+Edgar S. McFadden Biostress Lab,1195,1905,125,125
+Physiology Laboratory,1205,1825,50,55
+East Headhouse,1338,1925,75,45
+Horticulture & Forestry,1450,1975,70,45
+Horticulture Greenhouse,1470,1880,55,80
+Plant Science Building,1300,1820,155,50
+Meadows North Apartments,120,1750,112,88
+Meadows South Apartments,112,1618,188,112
+Hansen Hall,400,1600,200,70
+Agricultural Heritage Museum,762,1585,75,45
+Enrollment Services Center,750,1458,80,60
+Waneta Hall,608,1330,50,200
+Wenona Hall,758,1370,40,75
+Wecota Annex,690,1315,50,45
+Wecota Hall,752,1272,45,65
+West Hall,608,1190,60,40
+Woodbine Cottage,795,1185,45,45
+Scobey Hall,612,1050,88,55
+President's Home,738,988,88,100
+Alumni Center,758,725,55,100
+Jerome J. Lohr Building (SDSU Foundation),620,662,130,125
+Alfred Dairy Science Hall,930,1630,65,150
+Davis Dairy Plant,1000,1600,75,75
+Dairy Bar,1080,1600,40,62
+Testing Center,1112,1480,38,50
+Berg Agricultural Hall,932,1415,118,130
+The Barn,1162,1400,138,75
+Yeager Hall,1358,1375,45,88
+DePuy Military Hall,1475,1392,80,50
+Library (Hilton M. Briggs),1545,1638,155,112
+Agricultural Engineering,1795,1618,92,145
+Miller Wellness Center,1975,1525,200,175
+South Dakota Art Museum,900,1050,55,120
+Coughlin Campanile,908,900,35,138
+Avera Health & Science Center,1170,1200,130,175
+Central Heating Plant,1358,1212,62,82
+Morrill Hall,1220,1055,80,100
+Old Horticulture,1288,1010,65,40
+Communications Center,1362,1030,65,75
+Coolidge Sylvan Theatre,1008,822,55,45
+Lincoln Hall,1070,825,55,62
+Solberg Hall,1245,838,80,55
+Chicoine Architecture, Mathematics & Engineering Hall,1338,830,88,70
+Pugsley Center,945,695,112,55
+Fishback Center for Early Childhood Education,1000,650,70,40
+Crothers Engineering Hall,1150,662,175,100
+Wintrode Student Success Center,1162,620,62,38
+Harding Hall,1462,735,112,40
+Daktronics Engineering Hall,1395,645,180,55
+Wagner Hall,1545,1185,80,70
+Bailey Rotunda,1525,1058,105,105
+American Indian Student Center,1530,885,62,65
+University Student Union,1738,1212,225,175
+Spencer Hall,1645,1062,55,50
+Mathews Hall,1738,1088,162,38
+Thorne Hall,1725,988,62,50
+Grove Hall,1812,975,75,75
+Honors Hall,1912,988,45,50
+Pierson Hall,2012,925,62,112
+Schultz Hall,2020,1152,80,35
+Abbott Hall,1650,900,55,62
+Brown Hall,1762,875,112,38
+Veterans Affairs Resource Center,1888,875,70,38
+Hyde Hall,1988,825,112,38
+Ben Reifel Hall,1712,775,162,38
+Caldwell Hall,2162,1015,175,80
+Young Hall,2162,880,200,45
+Larson Commons,2225,788,88,75
+Binnewies Hall,2200,712,162,38
+Stanley J. Marshall Center,2188,1405,188,175
+Frost Arena,2188,1255,188,145
+Oscar Larson Performing Arts Center,2488,1600,250,212
+Alpha Gamma Rho Fraternity (Men's),3132,632,70,55
+Farmhouse Fraternity (Men's),3140,508,55,55
+Ceres Fraternity (Women's),3120,425,70,40
+Alpha Xi Delta Fraternity (Women's),3120,360,70,40
+Sigma Alpha Epsilon Fraternity (Men's),3070,210,112,60
+McCrory Gardens Education & Visitor Center,3712,258,130,112
+Southeast University Neighborhood,2200,438,95,100
+Starbucks,2300,495,70,55

@@ -1,217 +1,147 @@
 #import necessary stuff
 from kivy.app import App
-from kivy.uix.widget import Widget
-from kivy.uix.button import Button
-from kivy.uix.scrollview import ScrollView
-from kivy.uix.popup import Popup
-from kivy.uix.label import Label
+from kivy.core.window import Window
 from kivy.uix.boxlayout import BoxLayout
-from kivy.graphics import Color, Rectangle
+from kivy.uix.screenmanager import ScreenManager, Screen, NoTransition, FadeTransition
 
-def load_roads(filename):
-    roads = []
+from api import client, ApiError
+from widgets import ui
 
-    with open(filename, "r") as file:
-        for line in file:
-            line = line.strip()
+from screens.login_screen import LoginScreen
+from screens.signup_screen import SignupScreen
+from screens.map_screen import MapScreen
+from screens.events_screen import EventsScreen
+from screens.rewards_screen import RewardsScreen
+from screens.account_screen import AccountScreen
+from screens.admin_screen import AdminScreen
 
-            if not line or line.startswith("#"):
-                continue
+from widgets.header import Header
 
-            x, y, width, height = line.split(",")
+#keyboard codes for the presentation shortcuts
+KEY_F11 = 292
 
-            roads.append({
-                "x": int(x),
-                "y": int(y),
-                "width": int(width),
-                "height": int(height)
-            })
-
-    return roads
-
-def load_buildings(filename):
-    buildings = []
-
-    with open(filename, "r") as file:
-        for line in file:
-            line = line.strip()
-
-            if not line or line.startswith("#"):
-                continue
-
-            name, x, y, width, height = line.split(",")
-
-            buildings.append({
-                "name": name,
-                "x": int(x),
-                "y": int(y),
-                "width": int(width),
-                "height": int(height)
-            })
-    return buildings
-
-def load_lots(filename):    
-    lots = {}
-
-    with open(filename, "r") as file:
-        for line in file:
-            line = line.strip()
-
-            if not line or line.startswith("#"):
-                continue
-
-            name, x, y, width, height, available, total = line.split(",")
-
-            lots[name] = {               
-                "x": int(x),
-                "y": int(y),
-                "width": int(width),
-                "height": int(height),
-                "available": int(available),
-                "total": int(total)
-            }
-    return lots
-
-
-
-class MapCanvas(Widget):
-
+class AuthScreen(Screen): #login + signup, before the user is logged in
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-        self.size = (4000, 3000)
-        self.size_hint = (None, None)
+        self.auth_manager = ScreenManager()
 
-        with self.canvas:
+        self.auth_manager.add_widget(
+            LoginScreen(name="login")
+        )
 
-            #background
-            Color(0.85, 0.85, 0.85)
+        self.auth_manager.add_widget(
+            SignupScreen(name="signup")
+        )
 
-            Rectangle(
-                pos=(0,0),
-                size=(4000, 3000)
+        self.add_widget(self.auth_manager)
+
+class MainScreen(Screen): #header + the screen the header is pointing to, after logging in
+    def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+
+            layout = BoxLayout(
+                orientation="vertical"
             )
 
-            #roads
+            self.main_manager = ScreenManager(
+                transition=NoTransition() #switch tabs instantly
+            )
 
-            Color(0.3, 0.3, 0.3)
+            self.main_manager.add_widget(MapScreen(name="map"))
+            self.main_manager.add_widget(EventsScreen(name="events"))
+            self.main_manager.add_widget(RewardsScreen(name="rewards"))
+            self.main_manager.add_widget(AccountScreen(name="account"))
+            self.main_manager.add_widget(AdminScreen(name="admin")) #opened from the account page
 
-            self.roads = load_roads("data/roads.txt")
+            header = Header(self.main_manager)
 
-            for road in self.roads:
-                Rectangle(
-                    pos=(road["x"], road["y"]),
-                    size=(road["width"], road["height"])
-                )
+            layout.add_widget(header)
+            layout.add_widget(self.main_manager)
 
-            #buildings
-            Color(0.7, 0.7, 0.7)
+            self.add_widget(layout)
 
-            self.buildings = load_buildings("data/buildings.txt")
+    def on_pre_enter(self, *args):
+        #every time someone logs in, start on the map with fresh data
+        if self.main_manager.current == "map":
+            self.main_manager.current_screen.refresh()
+        else:
+            self.main_manager.current = "map"
 
-            for building in self.buildings:
-
-                print(building)
-
-                Rectangle(
-                    pos=(building["x"], building["y"]),
-                    size=(building["width"], building["height"])
-                ) 
-
-            #lots
-            self.lots = load_lots("data/lots.txt")
-                           
-            for name, data in self.lots.items():
-                self.add_lot(
-                    name,
-                    data["x"],
-                    data["y"],
-                    data["width"],
-                    data["height"],
-                    data["available"],
-                    data["total"]
-                )
-
-    def add_lot(self, name, x, y, width, height, available, total):
-    
-        button = Button(
-            text=name,
-            pos=(x, y),
-            size=(width, height)
-        )
-
-        button.bind(
-            on_press=lambda instance, lot_name=name:
-                self.lot_clicked(lot_name)
-                
-        )
-
-        self.add_widget(button)
-
-    def lot_clicked(self, name):
-       
-        data = self.lots[name]
-
-        content = BoxLayout(
-            orientation="vertical",
-            padding=20,
-            spacing=10
-        )
-
-        info = Label(
-            text=(
-                f"{name}\n\n"
-                f"Available spaces: {data['available']}\n"
-                f"Total spaces: {data['total']}"
-            ),
-            font_size=20
-        )
-
-        close_button=Button(
-            text="Close",
-            size_hint_y=None,
-            height=50
-        )
-
-        content.add_widget(info)
-        content.add_widget(close_button)
-
-
-        popup = Popup(
-            title=name,
-            content=content,
-            size_hint=(None, None),
-            size=(400, 300)
-        )
-
-        close_button.bind(on_press=popup.dismiss)
-
-        popup.open()
-   
-#parking map container
-
-class ParkingMap(ScrollView):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)   
-
-        self.do_scroll_x = True
-        self.do_scroll_y = True                   
-
-        map_canvas = MapCanvas(
-            size=(4000, 3000),
-            size_hint=(None, None)
-        )
-
-        self.add_widget(map_canvas)
-        
 class FreeParKing(App):
 
-    def build(self):
+    title = "FreeParKing"
 
-        map_screen = ParkingMap()    
-        return map_screen
+    def build(self):
+        return self.create_screens()
+
+    def create_screens(self):
+        self.screen_manager = ScreenManager(
+            transition=FadeTransition(duration=0.2)
+        )
+
+        self.auth_screen = AuthScreen(name="auth")
+
+        self.screen_manager.add_widget(self.auth_screen)
+
+        self.screen_manager.add_widget(
+            MainScreen(name="main")
+        )
+
+        return self.screen_manager
+
+    def on_start(self):
+        Window.maximize() #use the whole screen, easier to see when presenting
+        Window.bind(on_key_down=self.on_key_down)
+
+    def show_main(self): #after logging in / signing up
+        self.screen_manager.current = "main"
+
+    def show_login(self): #after logging out
+        self.auth_screen.auth_manager.current = "login"
+        self.screen_manager.current = "auth"
+
+    #----- presentation controls -----
+    #  Ctrl +  bigger      Ctrl -  smaller      Ctrl 0  default size      F11  fullscreen
+
+    def on_key_down(self, window, key, scancode, codepoint, modifiers):
+        if key == KEY_F11:
+            Window.fullscreen = False if Window.fullscreen else "auto"
+            return True
+
+        if "ctrl" not in modifiers:
+            return False
+
+        if codepoint in ("=", "+"):
+            self.set_ui_scale(ui.UI_SCALE + 0.15)
+        elif codepoint == "-":
+            self.set_ui_scale(ui.UI_SCALE - 0.15)
+        elif codepoint == "0":
+            self.set_ui_scale(1.25)
+        else:
+            return False
+
+        return True
+
+    def set_ui_scale(self, scale):
+        scale = round(max(ui.MIN_UI_SCALE, min(ui.MAX_UI_SCALE, scale)), 2)
+
+        if scale == ui.UI_SCALE:
+            return
+
+        ui.UI_SCALE = scale
+
+        #rebuild every screen at the new size. app data lives in the api client, so nothing is lost
+        Window.remove_widget(self.root)
+        self.root = self.create_screens()
+        Window.add_widget(self.root)
+
+        try:
+            client.get_current_user()
+        except ApiError:
+            return #not logged in, stay on the login page
+
+        self.show_main()
 
 if __name__ == "__main__":
     FreeParKing().run()
-
-
