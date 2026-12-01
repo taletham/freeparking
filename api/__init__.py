@@ -1,16 +1,20 @@
 #the ONE place that decides which backend the app talks to.
 #
-#right now it's MockClient, a fake in-memory backend for the demo.
-#when the FastAPI backend is ready, write a class with the same methods as ParkingClient
-#(see base_client.py - it lists every method, endpoint, and data shape) that sends HTTP
-#requests, and swap it in here. for example:
+#  - set the environment variable FREEPARKING_API_URL to use the real FastAPI backend, e.g.
+#        PowerShell:  $env:FREEPARKING_API_URL = "http://127.0.0.1:8000"
+#  - leave it unset to use MockClient, a fake in-memory backend (works with no server running)
 #
-#   from api.rest_client import RestClient
-#   client = RestClient("https://your-backend-url")
-#
-#nothing else in the app needs to change.
+#both have the same methods (see base_client.py), so no screen needs to know which one it got.
 
-from api.base_client import ApiError, ParkingClient
+import os
+
+from api.base_client import ApiError, ParkingClient, PASS_TYPES
 from api.mock_client import MockClient
+from api.rest_client import RestClient
 
-client = MockClient()
+API_URL = os.environ.get("FREEPARKING_API_URL", "").strip()
+
+if API_URL:
+    client = RestClient(API_URL)
+else:
+    client = MockClient()

@@ -1,9 +1,9 @@
-#name, x, y, width, height, available, total   (capacities are mock demo numbers)
-East Lot,2475,650,418,600,640,1200
-Stadium West Lot,1838,2200,142,625,210,500
-Sanford Complex Lot,1995,2725,375,212,70,400
-Union Lot 150,1988,1225,150,150,18,150
-Frost Arena Lot,2180,1612,195,212,60,250
-13th Street Lot,438,1692,400,162,95,300
-12th Avenue Lot,1388,375,175,188,72,120
-McCrory Gardens Lot,3712,400,125,188,50,80
+#name, x, y, width, height, available, total, pass type   (capacities and pass types are mock demo data)
+East Lot,2475,650,418,600,640,1200,Economy Commuter
+Stadium West Lot,1838,2200,142,625,210,500,Commuter
+Sanford Complex Lot,1995,2725,375,212,70,400,Commuter
+Union Lot 150,1988,1225,150,150,18,150,Standard
+Frost Arena Lot,2180,1612,195,212,60,250,Standard
+13th Street Lot,438,1692,400,162,95,300,Resident
+12th Avenue Lot,1388,375,175,188,72,120,Resident
+McCrory Gardens Lot,3712,400,125,188,50,80,Economy Commuter

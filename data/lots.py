@@ -1,4 +1,4 @@
-def load_lots(filename):    
+def load_lots(filename):
     lots = []
 
     with open(filename, "r") as file:
@@ -9,16 +9,17 @@ def load_lots(filename):
                 continue
 
             #split from the right so lot names can contain commas
-            name, x, y, width, height, available, total = line.rsplit(",", 6)
+            name, x, y, width, height, available, total, pass_type = line.rsplit(",", 7)
 
             lots.append({
-                "name":name,
+                "name": name,
                 "x": int(x),
                 "y": int(y),
                 "width": int(width),
                 "height": int(height),
                 "available": int(available),
-                "total": int(total)
-            })  
- 
+                "total": int(total),
+                "pass_type": pass_type.strip()
+            })
+
     return lots

@@ -17,9 +17,10 @@ user:
      "notification_preferences": {"lot_full": True, "events": True, "rewards": False}}
 
 lot:
-    {"id": 1, "name": "Lot A", "available": 42, "total": 100, "reward_points": 10,
-     "x": 50, "y": 50, "width": 275, "height": 150}
-    (x/y/width/height = where the lot is drawn on the campus map, in map pixels)
+    {"id": 1, "name": "East Lot", "available": 640, "total": 1200, "reward_points": 20,
+     "pass_type": "Economy Commuter", "x": 2475, "y": 650, "width": 418, "height": 600}
+    (pass_type is one of PASS_TYPES below.
+     x/y/width/height = where the lot is drawn on the campus map, in map pixels)
 
 prediction:
     {"time": "15:00", "available": 35}
@@ -42,6 +43,10 @@ When something goes wrong (wrong password, not enough points, server down...), r
 ApiError("message the user should see"). Every screen catches ApiError and shows the message,
 so a real client should turn HTTP errors / connection failures into ApiError too.
 """
+
+
+#the parking pass types a lot can require (and a user's parking pass can be)
+from data.constants import PASS_TYPES
 
 
 class ApiError(Exception):
@@ -75,7 +80,9 @@ class ParkingClient:
     #----- parking -----
 
     def get_lots(self):
-        """GET /lots -> [lot]"""
+        """GET /lots -> [lot]
+        the map calls this every few seconds (polling) to show live availability,
+        so it needs to be fast and return up-to-date counts"""
         raise NotImplementedError
 
     def get_recommended_lots(self, limit=3):
@@ -112,8 +119,10 @@ class ParkingClient:
 
     #----- admin (only for users with is_admin) -----
 
-    def update_lot_availability(self, lot_id, available):
-        """PATCH /admin/lots/{lot_id}  {available} -> lot"""
+    def update_lot(self, lot_id, total=None, pass_type=None):
+        """PATCH /admin/lots/{lot_id}  {total, pass_type} (either one can be left out) -> lot.
+        changes how many spaces the lot has and/or which pass it requires.
+        `available` is not set by admins - it comes from live parking data"""
         raise NotImplementedError
 
     def add_event(self, name, event_date, start_time, end_time, lot_ids):

@@ -1,0 +1,13 @@
+# mobile app
+kivy==2.3.2
+
+# backend
+fastapi==0.165.0
+uvicorn==0.55.0
+
+# prediction model
+scikit-learn==1.9.1
+pandas==3.1.2
+
+# tests (fastapi's TestClient)
+httpx==0.29.0

@@ -103,6 +103,16 @@ class FreeParKing(App):
 
     #----- presentation controls -----
     #  Ctrl +  bigger      Ctrl -  smaller      Ctrl 0  default size      F11  fullscreen
+    #  Ctrl R  demo traffic: normal -> rush hour (lots fill up) -> leaving (lots empty) -> normal
+
+    def next_traffic_mode(self):
+        if not hasattr(client, "next_traffic_mode"):
+            return #only the mock backend can simulate traffic
+
+        client.next_traffic_mode()
+
+        map_screen = self.screen_manager.get_screen("main").main_manager.get_screen("map")
+        map_screen.refresh() #show the new mode right away
 
     def on_key_down(self, window, key, scancode, codepoint, modifiers):
         if key == KEY_F11:
@@ -112,7 +122,9 @@ class FreeParKing(App):
         if "ctrl" not in modifiers:
             return False
 
-        if codepoint in ("=", "+"):
+        if codepoint == "r":
+            self.next_traffic_mode()
+        elif codepoint in ("=", "+"):
             self.set_ui_scale(ui.UI_SCALE + 0.15)
         elif codepoint == "-":
             self.set_ui_scale(ui.UI_SCALE - 0.15)

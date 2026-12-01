@@ -9,7 +9,7 @@ USERS = [
         "password": "password123",
         "points": 120,
         "is_admin": False,
-        "parking_pass": {"type": "Student", "expiration_date": "2027-05-31"},
+        "parking_pass": {"type": "Commuter", "expiration_date": "2027-05-31"},
         "notification_preferences": {"lot_full": True, "events": True, "rewards": False},
     },
     {
@@ -19,7 +19,7 @@ USERS = [
         "password": "admin123",
         "points": 0,
         "is_admin": True,
-        "parking_pass": {"type": "Staff", "expiration_date": "2027-08-15"},
+        "parking_pass": {"type": "Standard", "expiration_date": "2027-08-15"},
         "notification_preferences": {"lot_full": True, "events": True, "rewards": True},
     },
 ]

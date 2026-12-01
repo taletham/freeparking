@@ -10,7 +10,7 @@ from kivy.graphics import Color, RoundedRectangle
 from api import client, ApiError
 from widgets.ui import (
     TEXT, MUTED, GREEN, LIGHT_GRAY, GREEN_LIGHT, GREEN_DARK,
-    px, status_for, add_background, make_text, make_wrapped_text, make_card, make_row,
+    px, status_for, add_background, make_text, make_wrapped_text, make_card, make_row, make_chip,
     make_button, make_primary_button, make_message_label, show_message,
     format_time, format_short_date, format_time_range
 )
@@ -51,6 +51,18 @@ class LotPopup(ModalView):
         header.add_widget(make_text(lot["name"], 24, TEXT, 36, bold=True))
         header.add_widget(make_text(status_text, 15, status_color, 36, bold=True, halign="right"))
         card.add_widget(header)
+
+        #which parking pass this lot requires
+        pass_row = make_row(30, spacing=8)
+
+        pass_label = make_text("Pass required", 15, MUTED, 30)
+        pass_label.size_hint_x = None
+        pass_label.width = px(115)
+
+        pass_row.add_widget(pass_label)
+        pass_row.add_widget(make_chip(lot["pass_type"]))
+        pass_row.add_widget(Widget()) #empty space so the tag stays on the left
+        card.add_widget(pass_row)
 
         #current capacity
         card.add_widget(make_text(

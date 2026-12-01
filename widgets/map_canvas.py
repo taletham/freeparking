@@ -48,8 +48,8 @@ class ParkingMap(Scatter): #parking map. contains the map canvas, handles pan + 
         self.map_canvas = MapCanvas()
         self.add_widget(self.map_canvas)
 
-    def show_lots(self, lots, on_lot_click):
-        self.map_canvas.show_lots(lots, on_lot_click)
+    def show_lots(self, lots, on_lot_click, changes=None):
+        self.map_canvas.show_lots(lots, on_lot_click, changes)
 
     def on_touch_down(self, touch):
         #ignore touches outside the visible map area (e.g. on the header)
@@ -171,15 +171,16 @@ class MapCanvas(Widget):
 
                 draw_centered_text(building["name"], building, BUILDING_TEXT, BUILDING_FONT_SIZES)
 
-    def show_lots(self, lots, on_lot_click):
-        #remove the old lot buttons and draw the new ones (called whenever lot data changes)
+    def show_lots(self, lots, on_lot_click, changes=None):
+        #remove the old lot buttons and draw the new ones (called whenever lot data changes).
+        #changes: lot id -> how many open spaces it gained/lost since the last update
         self.clear_widgets()
         self.canvas.after.clear()
 
         for lot in lots:
-            self.add_lot(lot, on_lot_click)
+            self.add_lot(lot, on_lot_click, (changes or {}).get(lot["id"], 0))
 
-    def add_lot(self, lot, on_lot_click):
+    def add_lot(self, lot, on_lot_click, change=0):
 
         _, color = status_for(lot["available"], lot["total"]) #green/orange/red by how full it is
 
@@ -196,12 +197,15 @@ class MapCanvas(Widget):
 
         self.add_widget(button)
 
-        #name + count, drawn on top of the button (canvas.after draws after the buttons)
+        #name + count (+ change since the last live update), drawn on top of the button
+        #(canvas.after draws after the buttons)
+        text = f"{lot['name']}\n{lot['available']}/{lot['total']}"
+
+        if change:
+            text += f"\n({change:+d})"
+
         with self.canvas.after:
-            draw_centered_text(
-                f"{lot['name']}\n{lot['available']}/{lot['total']}",
-                lot, LOT_TEXT, LOT_FONT_SIZES
-            )
+            draw_centered_text(text, lot, LOT_TEXT, LOT_FONT_SIZES)
 
 
 def draw_centered_text(text, rect, color, font_sizes):

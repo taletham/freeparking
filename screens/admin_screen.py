@@ -1,14 +1,26 @@
 #admin tools (FR-5): update lot availability, add events, add rewards.
 #only reachable from the account page for admin users, and the api double-checks is_admin
 
+from kivy.clock import Clock
+from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.screenmanager import Screen
+from kivy.uix.spinner import Spinner, SpinnerOption
+from kivy.uix.widget import Widget
 
-from api import client, ApiError
+from api import client, ApiError, PASS_TYPES
 from widgets.ui import (
-    TEXT, LIGHT_GRAY, px, ScrollPage, make_text, make_card, make_row, make_section_title,
-    make_input, make_button, make_primary_button, make_link_button, make_message_label,
-    show_message
+    BACKGROUND, CARD, TEXT, MUTED, px, ScrollPage, add_background, make_text,
+    make_wrapped_text, make_card, make_row, make_section_title, make_input, make_button,
+    make_primary_button, make_link_button, make_message_label, show_message
 )
+
+
+class PassTypeOption(SpinnerOption):
+    #the choices in the pass type dropdown, sized like the rest of the app
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.font_size = px(15)
+        self.height = px(42)
 
 
 class AdminScreen(Screen):
@@ -66,7 +78,12 @@ class AdminScreen(Screen):
 
     def refresh_lots(self):
         self.lots_card.clear_widgets()
-        self.lots_card.add_widget(make_section_title("Parking lot availability"))
+        self.lots_card.add_widget(make_section_title("Parking lots"))
+        self.lots_card.add_widget(make_wrapped_text(
+            "Change how many spaces each lot has and which parking pass it requires. "
+            "Open spaces come from live parking data.",
+            14, MUTED
+        ))
 
         try:
             lots = client.get_lots()
@@ -75,34 +92,93 @@ class AdminScreen(Screen):
             return
 
         for lot in lots:
-            row = make_row(36, spacing=6)
+            self.lots_card.add_widget(self.make_lot_editor(lot))
 
-            name = make_text(lot["name"], 15, TEXT, 36, bold=True, shorten=True)
-            name.size_hint_x = None
-            name.width = px(170)
-            row.add_widget(name)
+    def make_lot_editor(self, lot):
+        #one gray box per lot: name + counts on top, total buttons and pass type below
+        editor = BoxLayout(
+            orientation="vertical",
+            size_hint_y=None,
+            padding=px(12),
+            spacing=px(6)
+        )
 
-            row.add_widget(make_text(f"{lot['available']} / {lot['total']} open", 15, TEXT, 36))
+        editor.bind(minimum_height=editor.setter("height"))
+        add_background(editor, BACKGROUND, radius=8)
 
-            for change in [-5, -1, 1, 5]:
-                button = make_button(f"{change:+d}", color=LIGHT_GRAY, text_color=TEXT, height=36, font_size=15)
-                button.size_hint_x = None
-                button.width = px(54)
-                button.bind(on_press=lambda instance, lot=lot, change=change: self.change_availability(lot, change))
-                row.add_widget(button)
+        #name + counts
+        top_row = make_row(32)
+        top_row.add_widget(make_text(lot["name"], 16, TEXT, 32, bold=True, shorten=True))
+        top_row.add_widget(make_text(
+            f"{lot['available']} open of {lot['total']} spaces", 15, MUTED, 32, halign="right"
+        ))
+        editor.add_widget(top_row)
 
-            self.lots_card.add_widget(row)
+        #total spaces buttons + pass type dropdown
+        controls = make_row(42, spacing=6)
 
-    def change_availability(self, lot, change):
-        new_available = max(0, min(lot["total"], lot["available"] + change))
+        total_label = make_text("Total spaces", 15, TEXT, 42)
+        total_label.size_hint_x = None
+        total_label.width = px(110)
+        controls.add_widget(total_label)
+
+        for change in [-10, -1, 1, 10]:
+            button = make_button(f"{change:+d}", color=CARD, text_color=TEXT, height=42, font_size=15)
+            button.size_hint_x = None
+            button.width = px(58)
+            button.bind(on_press=lambda instance, change=change: self.change_total(lot, change))
+            controls.add_widget(button)
+
+        controls.add_widget(Widget()) #empty space between the two groups
+
+        pass_label = make_text("Pass type", 15, TEXT, 42, halign="right")
+        pass_label.size_hint_x = None
+        pass_label.width = px(90)
+        controls.add_widget(pass_label)
+
+        pass_picker = Spinner(
+            text=lot["pass_type"],
+            values=PASS_TYPES,
+            option_cls=PassTypeOption,
+            size_hint_x=None,
+            width=px(220),
+            font_size=px(15),
+            color=TEXT,
+            background_normal="",
+            background_color=CARD
+        )
+
+        pass_picker.bind(text=lambda instance, value: self.change_pass_type(lot, value))
+        controls.add_widget(pass_picker)
+
+        editor.add_widget(controls)
+        return editor
+
+    def change_total(self, lot, change):
+        new_total = max(1, lot["total"] + change)
 
         try:
-            client.update_lot_availability(lot["id"], new_available)
+            client.update_lot(lot["id"], total=new_total)
         except ApiError as error:
             show_message(self.message, str(error))
             return
 
         self.refresh_lots()
+
+    def change_pass_type(self, lot, pass_type):
+        if pass_type == lot["pass_type"]:
+            return
+
+        try:
+            client.update_lot(lot["id"], pass_type=pass_type)
+        except ApiError as error:
+            show_message(self.message, str(error))
+            return
+
+        show_message(self.message, f"{lot['name']} now requires a {pass_type} pass.", success=True)
+
+        #rebuild after the dropdown has finished closing
+        Clock.schedule_once(lambda dt: self.refresh_lots())
 
     def add_event(self, instance):
         #turn "Lot A, Lot C" into lot ids

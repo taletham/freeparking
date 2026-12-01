@@ -3,11 +3,22 @@
 #everything returned is a copy, just like data coming back from a real server.
 
 import copy
+import random
+import time
 from datetime import date, datetime, timedelta
 
 from data.lots import load_lots
-from api.base_client import ParkingClient, ApiError
+from api.base_client import ParkingClient, ApiError, PASS_TYPES
 from api.mock_data import USERS, EVENTS, REWARDS
+
+#----- MOCK live parking data -----
+#the real backend will get live counts from the lots. to demo that, the mock moves
+#cars in and out of every lot over time. ctrl+R in the app switches between these modes:
+SIMULATION_STEP_SECONDS = 2
+TRAFFIC_MODES = ["normal", "rush hour", "leaving"]
+TRAFFIC_TREND = {"normal": 0, "rush hour": -1, "leaving": 1} #which way open spaces drift
+RANDOM_SWING = 0.01 #each step, each lot randomly changes by up to 1% of its spaces
+TREND_SPEED = 0.03 #rush hour / leaving: an extra 3% of spaces per step
 
 
 class MockClient(ParkingClient):
@@ -22,12 +33,46 @@ class MockClient(ParkingClient):
         self.redemptions = []
         self.current_user_id = None
 
+        self.traffic_mode = "normal"
+        self.last_simulated = time.monotonic()
+
         today = date.today()
         self.events = []
 
         for event in copy.deepcopy(EVENTS):
             event["date"] = (today + timedelta(days=event.pop("days_from_today"))).isoformat()
             self.events.append(event)
+
+    #----- live traffic simulation (mock only, not part of ParkingClient) -----
+
+    def set_traffic_mode(self, mode):
+        self._simulate_traffic() #finish the old mode up to now first
+        self.traffic_mode = mode
+
+    def next_traffic_mode(self):
+        index = TRAFFIC_MODES.index(self.traffic_mode)
+        self.set_traffic_mode(TRAFFIC_MODES[(index + 1) % len(TRAFFIC_MODES)])
+        return self.traffic_mode
+
+    def _simulate_traffic(self):
+        #moves cars in/out for every SIMULATION_STEP_SECONDS that passed since the last call.
+        #runs whenever lot data is read, so no background thread is needed
+        now = time.monotonic()
+        steps = int((now - self.last_simulated) / SIMULATION_STEP_SECONDS)
+
+        if steps <= 0:
+            return
+
+        self.last_simulated += steps * SIMULATION_STEP_SECONDS
+        trend = TRAFFIC_TREND[self.traffic_mode]
+
+        for _ in range(min(steps, 30)): #cap it so a long pause doesn't empty every lot
+            for lot in self.lots:
+                swing = max(1, round(lot["total"] * RANDOM_SWING))
+                change = random.randint(-swing, swing)
+                change += trend * max(1, round(lot["total"] * TREND_SPEED))
+
+                lot["available"] = max(0, min(lot["total"], lot["available"] + change))
 
     #----- helpers -----
 
@@ -141,10 +186,12 @@ class MockClient(ParkingClient):
     #----- parking -----
 
     def get_lots(self):
+        self._simulate_traffic()
         return [self._lot_for_client(lot) for lot in self.lots]
 
     def get_recommended_lots(self, limit=3):
         #MOCK scoring: the emptiest lots (by percent open) are recommended first
+        self._simulate_traffic()
         open_lots = [lot for lot in self.lots if lot["available"] > 0]
 
         ranked = sorted(
@@ -156,10 +203,18 @@ class MockClient(ParkingClient):
         return [self._lot_for_client(lot) for lot in ranked[:limit]]
 
     def get_predictions(self, lot_id, hours=3):
-        #MOCK prediction: every lot fills up over the next few hours, busier lots fill faster.
-        #the real backend will use the prediction model trained on historical data (FR-4)
+        #uses the random forest model in prediction/ (FR-4). the real backend should call the
+        #same predict_availability() function from its prediction service
+        self._simulate_traffic()
         lot = self._find_lot(lot_id)
 
+        try:
+            from prediction.model import predict_availability #imported here so the app starts fast
+            return predict_availability(lot, datetime.now(), hours, self.events)
+        except (ImportError, FileNotFoundError) as error:
+            print(f"[prediction] model not available ({error}), using the simple estimate")
+
+        #fallback if the model isn't trained: every lot fills up a bit each hour
         fullness = 1 - lot["available"] / lot["total"]
         spaces_lost_per_hour = round(lot["total"] * (0.04 + 0.08 * fullness))
 
@@ -178,6 +233,7 @@ class MockClient(ParkingClient):
 
     def check_in(self, lot_id):
         user = self._logged_in_user()
+        self._simulate_traffic()
         lot = self._find_lot(lot_id)
 
         if lot["available"] <= 0:
@@ -240,14 +296,24 @@ class MockClient(ParkingClient):
 
     #----- admin -----
 
-    def update_lot_availability(self, lot_id, available):
+    def update_lot(self, lot_id, total=None, pass_type=None):
         self._admin_user()
         lot = self._find_lot(lot_id)
 
-        if not 0 <= available <= lot["total"]:
-            raise ApiError(f"Availability must be between 0 and {lot['total']}.")
+        if total is not None and total < 1:
+            raise ApiError("A lot needs at least 1 space.")
 
-        lot["available"] = available
+        if pass_type is not None and pass_type not in PASS_TYPES:
+            raise ApiError(f"Pass type must be one of: {', '.join(PASS_TYPES)}.")
+
+        if total is not None:
+            lot["total"] = total
+            #open spaces come from live data, but can't be more than the lot holds
+            lot["available"] = min(lot["available"], total)
+
+        if pass_type is not None:
+            lot["pass_type"] = pass_type
+
         return self._lot_for_client(lot)
 
     def add_event(self, name, event_date, start_time, end_time, lot_ids):
