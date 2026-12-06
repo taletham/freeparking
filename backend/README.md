@@ -72,3 +72,67 @@ The JSON shapes the app uses are listed at the top of `mobile/api/client.py`.
 - **Two-step login** uses standard TOTP codes (RFC 6238), so any authenticator app works.
 - **Sessions** expire after 7 days, or 12 hours for administrators.
 - **Sensor requests** must carry the shared secret `FREEPARKING_SENSOR_KEY`, which is compared in constant time.
+
+## Connecting the lot sensors
+
+Start the backend in live mode with a sensor key. In PowerShell:
+1. Run: `$env:FREEPARKING_DEMO = "0"`
+2. Run: `$env:FREEPARKING_SENSOR_KEY = "a-long-random-secret"` (use your own secret)
+3. Run: `uvicorn backend.main:app --host 0.0.0.0 --port 8000`
+
+Each sensor or gate counter then sends readings like this:
+
+```http
+POST /sensors/readings
+X-Sensor-Key: a-long-random-secret
+Content-Type: application/json
+
+{"readings": [
+  {"lot_id": 1, "available": 512},
+  {"lot_id": 2, "entered": 3, "exited": 1, "time": "2026-12-05T14:30:00"}
+]}
+```
+
+- `available`: open spaces, from occupancy sensors or cameras.
+- `entered` / `exited`: cars in and out since the last report, from gate counters.
+- `time` is optional; it defaults to now.
+
+Lot ids are shown on the Admin page, in the order of `data_files/lots.txt`.
+
+## Importing historical data
+
+1. Run: `python -m prediction.import_history past_records.csv`
+2. Run: `python -m prediction.model`
+
+The CSV needs the columns `timestamp`, `lot_id` or `lot_name`, `available` or `occupied`, and optionally `total`. `prediction/data/parking_history.csv` is an example. Once there are 14 or more days of history, the model trains on it instead of simulated data.
+
+## All settings
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `FREEPARKING_API_URL` | not set | **App:** URL of the backend. If it isn't set, the app starts the backend itself. |
+| `FREEPARKING_CA_CERT` | not set | **App:** certificate file to trust, if the backend uses a self-signed HTTPS certificate |
+| `FREEPARKING_DEMO` | `1` | `1` = demo mode, `0` = live mode |
+| `FREEPARKING_SENSOR_KEY` | not set | Secret key sensors must send. If it isn't set, the sensor endpoint is off. |
+| `FREEPARKING_DB` | `database/freeparking.db` | SQLite database file |
+| `FREEPARKING_BACKUP_DIR` | `database/backups` | Where backups go |
+| `FREEPARKING_BACKUP_INTERVAL_HOURS` | `1` | How often to back up (`0` = never) |
+| `FREEPARKING_BACKUP_KEEP` | `48` | How many backups to keep |
+| `FREEPARKING_RETRAIN_INTERVAL_HOURS` | `24` | How often to retrain the model once there's real history (`0` = only by hand) |
+| `FREEPARKING_PUSH_WEBHOOK` | not set | URL of a third-party push service; every notification is also POSTed there as JSON |
+| `FREEPARKING_SENSOR_STALE_MINUTES` | `15` | How long without a report before a lot is marked out of date |
+| `FREEPARKING_HISTORY_INTERVAL_MINUTES` | `5` | How often a lot's count is saved to the history |
+| `FREEPARKING_SESSION_DAYS` / `FREEPARKING_ADMIN_SESSION_HOURS` | `7` / `12` | How long a login lasts |
+
+## HTTPS
+
+Uvicorn can serve HTTPS directly. With a certificate (`cert.pem`) and its key (`key.pem`):
+
+Run: `uvicorn backend.main:app --host 0.0.0.0 --port 443 --ssl-keyfile key.pem --ssl-certfile cert.pem`
+
+Or put the backend behind a reverse proxy such as nginx or Caddy. Either way, point the app's `FREEPARKING_API_URL` at the `https://` address.
+
+## Backups
+
+- Make one now: `python -m database.backup`
+- Restore one: stop the backend, then copy the backup file over `database/freeparking.db`

@@ -2,30 +2,10 @@
 
 **FreePar King Technologies Parking Tracker** — by Zeke Engelmann, Shirin Chang, Tessa Letham, and Caden Prince
 
-FreeParKing is an interactive campus parking system. It has three parts:
-
-- **A Kivy app** with a live campus map. Lots are colored by how full they are, and the app recommends a lot based on where you're going.
-- **Capacity predictions** for the next three hours, from a scikit-learn random forest.
-- **Incentives:** reward points for parking in emptier lots, event alerts, and notifications.
-
-The architecture follows the design document. The Kivy app talks to a FastAPI backend over REST. The backend is layered into controllers, services and repositories, uses a SQLite database, and has a prediction module.
-
-| Part | Technology |
-|---|---|
-| App (client) | Python + Kivy |
-| Backend / API | Python + FastAPI (served by Uvicorn) |
-| Database | SQLite |
-| Prediction | pandas + scikit-learn (random forest) |
-
----
-
 ## 1. Requirements
 
-| Requirement | Version |
-|---|---|
-| Python | **3.14** (tested with 3.14.7) |
-| pip | comes with Python |
-| OS | Windows 10/11 (tested). macOS and Linux should also work. |
+- Python - v3.14
+- pip - comes with Python
 
 No database server is needed. SQLite is built into Python, and the database file is created automatically.
 
@@ -33,255 +13,110 @@ No database server is needed. SQLite is built into Python, and the database file
 
 ## 2. Installation
 
-Each step below gives the exact command to type into a terminal, then press **Enter**. On Windows, use **PowerShell**.
-
-### 2.1 Get the code
-
-**If you have the ZIP file:** unzip it, then open a terminal inside the `freeparking` folder. That's the folder containing `README.md`, `mobile` and `backend`.
-
-> **Tip (Windows):** open the `freeparking` folder in File Explorer, click the address bar, type `powershell`, and press Enter. A PowerShell window opens already inside the folder.
-
-**If you're using GitHub instead:**
-
-1. Run: `git clone https://github.com/taletham/freeparking.git`
-2. Run: `cd freeparking`
-
-### 2.2 Create a virtual environment
-
-A virtual environment is a private folder that holds this project's Python packages, so they don't mix with anything else on your computer. You create it once.
-
-- **Windows:** run `python -m venv venv`
-- **macOS / Linux:** run `python3 -m venv venv`
-
-This makes a new folder called `venv` inside `freeparking`. Nothing is printed when it works.
-
-### 2.3 Activate the virtual environment
-
-Activating tells the terminal to use the project's private Python. **Do this every time you open a new terminal** for this project.
-
-- **Windows PowerShell:** run `.\venv\Scripts\Activate.ps1`
-- **Windows Command Prompt (cmd):** run `venv\Scripts\activate.bat`
-- **macOS / Linux:** run `source venv/bin/activate`
-
-When it works, the terminal prompt starts with `(venv)`.
-
-> **If PowerShell says "running scripts is disabled on this system":** run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, answer `Y`, then run `.\venv\Scripts\Activate.ps1` again. You only need to do this once per computer.
-
-### 2.4 Install the dependencies
-
-With the virtual environment active (you see `(venv)`):
-
-Run: `pip install -r requirements.txt`
-
-This downloads Kivy, FastAPI, scikit-learn and the other packages listed in `requirements.txt`. It takes a minute or two.
+1. **Get the code**
+   - Unzip the ZIP file and open a terminal inside the `freeparking` folder.
+2. **Create the virtual environment**
+   - Run: `python -m venv venv`
+   - This makes a new folder called `venv` inside `freeparking`.
+3. **Activate the virtual environment** (do this every time you open a new terminal for this project)
+   - PowerShell: run `.\venv\Scripts\Activate.ps1`
+   - Windows Command Prompt: run `venv\Scripts\activate.bat`
+   - When it works, the terminal prompt starts with `(venv)`.
+4. **Install the dependencies**
+   - With the virtual environment active, run: `pip install -r requirements.txt`
 
 ---
 
 ## 3. Running the application
 
-Before running anything, check two things:
+Before running, make sure:
 - the terminal is inside the `freeparking` folder
-- the prompt starts with `(venv)`; if it doesn't, repeat step 2.3
-
-### Option A: One command (recommended for trying it out)
+- the prompt starts with `(venv)`
 
 Run: `python -m mobile.main`
 
-The app window opens. It also starts the backend automatically in the background, so nothing else is needed. The first time, the backend creates `database/freeparking.db` and fills it with demo data. Log in with one of the demo accounts in section 4.
-
-To quit, close the app window.
-
-### Option B: Backend and app separately (how it would be deployed)
-
-This uses two terminals. Activate the virtual environment in both (step 2.3).
-
-**Terminal 1: start the backend**
-
-Run: `uvicorn backend.main:app --reload`
-
-Leave this terminal open; the backend runs until you press `Ctrl` + `C`. To check that it's working, open http://127.0.0.1:8000/docs in a browser. That page lists every endpoint and has a "Try it out" button for each one.
-
-**Terminal 2: start the app and connect it to that backend**
-
-- **Windows PowerShell:**
-  1. Run: `$env:FREEPARKING_API_URL = "http://127.0.0.1:8000"`
-  2. Run: `python -m mobile.main`
-- **Windows Command Prompt (cmd):**
-  1. Run: `set FREEPARKING_API_URL=http://127.0.0.1:8000`
-  2. Run: `python -m mobile.main`
-- **macOS / Linux:**
-  - Run: `FREEPARKING_API_URL=http://127.0.0.1:8000 python -m mobile.main`
+This opens the app window and starts the backend. On the first launch, the backend creates the database and fills it with demo data. To quit, close the app window.
 
 ---
 
 ## 4. Using the app
 
-### Demo accounts
+### Accounts
 
-| Username | Password | Role |
-|---|---|---|
-| `demo` | `password123` | Student (Commuter pass, 120 reward points) |
-| `admin` | `admin123` | Administrator |
+There are two demo accounts:
+1. username: `demo`, password: `password123`, role: Student
+2. username: `admin`, password: `admin123`, role: Admin
 
-You can also create your own account on the **Sign up** screen. Passwords need at least 8 characters, including a letter and a number.
+You can also create your own account on the sign up screen.
 
 ### Screens
 
-- **Map:** live lot availability, refreshed every 3 seconds. Lots are colored green (open), orange (filling up) or red (almost full). Pick a building under **Going to** and the app recommends the best lot, weighing open space, walking distance and your parking pass. **Other options** shows the next-best lots. Click any lot to see:
+**Map:**
+- Live lot availability, refreshed every 3 seconds
+- Lots are colored green (open), orange (filling up) or red (almost full)
+- Pick a building under **Going to** and the app recommends the best lot, weighing open space, walking distance and your parking pass
+- **Other options** shows the next-best lots
+- Click any lot to see:
   - its current count, and how long ago its sensor reported
   - predictions for the next 3 hours
   - upcoming events that affect it
-  - an **I parked here** button that earns reward points (emptier lots give more)
-- **Events:** upcoming events that affect parking, with their location and the affected lots.
-- **Rewards:** your points, rewards you can redeem, and your redemption history.
-- **Alerts:** your notifications. A pop-up also appears when a new one arrives. You get:
-  - a warning when one of your usual lots is almost full
-  - new events
-  - new rewards
-- **Account:**
-  - your parking pass
-  - which alerts you want
-  - **two-step login**, which works with any authenticator app such as Google Authenticator, Microsoft Authenticator or Authy
-  - **Admin Tools** (for administrators)
-- **Admin Tools** (log in as `admin`):
-  - change each lot's size and required pass
-  - add, edit or delete events and rewards
-  - see how accurate the prediction model is, and retrain it
+  - an **I parked here** button that earns reward points (emptier lots give more). It can only be used once every 2 hours, to prevent reward farming.
 
-### Keyboard shortcuts (for demos)
+**Events:**
+- Upcoming events that affect parking, with their location and the affected lots
 
-| Keys | Action |
-|---|---|
-| `Ctrl` + `+` / `Ctrl` + `-` / `Ctrl` + `0` | Make the interface bigger / smaller / default size |
-| `F11` | Toggle fullscreen |
-| `Ctrl` + `R` | Demo mode only: cycle simulated traffic: normal → rush hour (lots fill up) → leaving (lots empty) → normal |
+**Rewards:**
+- Your points, rewards you can redeem, and your redemption history
+
+**Alerts:**
+- Your notifications. A pop-up also appears when a new one arrives.
+- Which alerts you get can be changed on the Account page.
+
+**Account:**
+- Your parking pass
+- Which alerts you want
+- Two-step login (works with authenticator apps like Google Authenticator or Authy)
+
+**Admin Tools** (for administrators):
+- Change each lot's size and required pass
+- Add, edit or delete events and rewards
+- See how accurate the prediction model is, and retrain it
 
 ---
 
-## 5. Demo mode vs. live mode
+## 5. Configuration
 
-The system is complete. To run for real, it only needs two kinds of real data: **live counts from lot sensors** and **historical parking records** for the prediction model.
+The app works with no configuration. Settings are optional environment variables, set in the terminal **before** starting the app. In PowerShell, for example, run `$env:FREEPARKING_DEMO = "0"`, then run `python -m mobile.main`.
 
-| | Demo mode (default) | Live mode |
+### Demo mode vs. live mode
+
+To run for real, the system only needs two kinds of real data: live counts from lot sensors and historical parking records for the prediction model.
+
+- **Demo mode (default):** lot counts are simulated, and the database starts with demo accounts, events and rewards.
+- **Live mode** (`FREEPARKING_DEMO=0`): lot counts come only from the lots' sensors, and the database starts with just the lots and buildings. Create the first admin with: `python -m database.create_admin <username> <email>`
+
+### Main settings
+
+| Setting | Default | What it does |
 |---|---|---|
-| Turn on with | nothing (`FREEPARKING_DEMO=1`) | `FREEPARKING_DEMO=0` |
-| Live lot counts | simulated cars moving in and out | `POST /sensors/readings` from the lots' sensors |
-| New database contains | lots, buildings, demo accounts, events and rewards | lots and buildings only |
-| Prediction model learns from | simulated semester (until real history exists) | real history in the database |
+| `FREEPARKING_DEMO` | `1` | `1` = demo mode, `0` = live mode |
+| `FREEPARKING_SENSOR_KEY` | not set | Secret key the lot sensors must send to `POST /sensors/readings`. If it isn't set, sensor input is off. |
+| `FREEPARKING_API_URL` | not set | Use a backend already running elsewhere (e.g. `http://127.0.0.1:8000`) instead of starting one inside the app |
+| `FREEPARKING_DB` | `database/freeparking.db` | Where the database file is stored |
+| `FREEPARKING_BACKUP_INTERVAL_HOURS` | `1` | How often the database is backed up (into `database/backups`) |
 
-### 5.1 Connecting the lot sensors (live counts)
+### Useful commands
 
-1. Choose a secret key, then start the backend in live mode with it. In PowerShell, with the virtual environment active:
-   1. Run: `$env:FREEPARKING_DEMO = "0"`
-   2. Run: `$env:FREEPARKING_SENSOR_KEY = "a-long-random-secret"` (use your own secret)
-   3. Run: `uvicorn backend.main:app --host 0.0.0.0 --port 8000`
-2. Each sensor or gate counter sends readings, with the key in the `X-Sensor-Key` header. Two kinds of sensor are supported. A request looks like this:
-   ```http
-   POST /sensors/readings
-   X-Sensor-Key: a-long-random-secret
-   Content-Type: application/json
+- Reset the database to fresh demo data: `python -m database.database --reset`
+- Import historical parking records from a CSV: `python -m prediction.import_history <file.csv>`
+- Retrain the prediction model: `python -m prediction.model`
+- Run the tests: `python -m unittest discover tests -v`
 
-   {"readings": [
-     {"lot_id": 1, "available": 512},
-     {"lot_id": 2, "entered": 3, "exited": 1, "time": "2026-12-05T14:30:00"}
-   ]}
-   ```
-   - `available`: open spaces, from occupancy sensors or cameras.
-   - `entered` / `exited`: cars in and out since the last report, from gate counters.
-   - `time` is optional; it defaults to now.
-
-Each reading does three things:
-- updates the map
-- is saved to the `availability_history` table every 5 minutes, which is what the model learns from
-- triggers "almost full" alerts when needed
-
-If a lot's sensor stops reporting for 15 minutes, the app warns that its count may be out of date.
-
-Lot ids are on the Admin page, in the order of `data_files/lots.txt`. The capacities and pass types in that file are sample values. Correct them on the Admin page, or edit the file before the database is first created.
-
-### 5.2 Loading historical data (predictions)
-
-1. Run: `python -m prediction.import_history past_records.csv` (use the name of your CSV file)
-2. Run: `python -m prediction.model` (retrains the model on the imported data and prints its accuracy)
-
-The CSV needs these columns:
-- `timestamp`
-- `lot_id` or `lot_name`
-- `available` or `occupied`
-- `total` (optional)
-
-Readings can be at any interval. Importing the same file twice is safe. `prediction/data/parking_history.csv` is an example in this format.
-
-Once the database holds **14 or more days** of history (imported or from sensors), training uses it instead of the simulated semester. The backend also retrains itself every 24 hours, and an admin can retrain from the Admin page. The training report prints the accuracy; NFR-3.3.3 requires at least 75%.
-
-### 5.3 First administrator in live mode
-
-A live database starts with no accounts, so create the first administrator:
-
-Run: `python -m database.create_admin <username> <email>`
-
-Replace `<username>` and `<email>` with real values, for example `python -m database.create_admin parkingadmin admin@sdstate.edu`. It then asks you to type a password twice.
+More detail on these (sensor request format, every setting, HTTPS) is in [backend/README.md](backend/README.md).
 
 ---
 
-## 6. Configuration
-
-All settings are environment variables. Every one is optional.
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `FREEPARKING_API_URL` | *(unset)* | **App:** URL of the backend. If it is unset, the app starts the backend itself. |
-| `FREEPARKING_CA_CERT` | *(unset)* | **App:** certificate file to trust, if the backend uses a self-signed HTTPS certificate |
-| `FREEPARKING_DEMO` | `1` | **Backend:** `1` = demo mode, `0` = live mode (see section 5) |
-| `FREEPARKING_SENSOR_KEY` | *(unset)* | Secret key that sensors must send. If it is unset, the sensor endpoint is off. |
-| `FREEPARKING_DB` | `database/freeparking.db` | SQLite database file |
-| `FREEPARKING_BACKUP_DIR` | `database/backups` | Where backups go |
-| `FREEPARKING_BACKUP_INTERVAL_HOURS` | `1` | How often to back up the database (`0` = never). NFR-3.1.4 asks for hourly. |
-| `FREEPARKING_BACKUP_KEEP` | `48` | How many backups to keep |
-| `FREEPARKING_RETRAIN_INTERVAL_HOURS` | `24` | How often to retrain the model once there's real history (`0` = only by hand) |
-| `FREEPARKING_PUSH_WEBHOOK` | *(unset)* | URL of a third-party push service. Every notification is also POSTed there as JSON. |
-| `FREEPARKING_SENSOR_STALE_MINUTES` | `15` | How long without a sensor report before a lot is marked out of date |
-| `FREEPARKING_HISTORY_INTERVAL_MINUTES` | `5` | How often a lot's count is saved to the history |
-| `FREEPARKING_SESSION_DAYS` / `FREEPARKING_ADMIN_SESSION_HOURS` | `7` / `12` | How long a login lasts, for users and for administrators |
-
-**HTTPS (NFR-3.2.4).** Uvicorn can serve HTTPS directly. With a certificate (`cert.pem`) and its key (`key.pem`) in the project folder:
-
-Run: `uvicorn backend.main:app --host 0.0.0.0 --port 443 --ssl-keyfile key.pem --ssl-certfile cert.pem`
-
-You can also put the backend behind a reverse proxy such as nginx or Caddy. Either way, set the app's `FREEPARKING_API_URL` to the `https://` address.
-
-### Maintenance commands
-
-| Command | What it does |
-|---|---|
-| `python -m database.database --reset` | Deletes the database and recreates it with fresh starting data |
-| `python -m database.backup` | Makes a backup now. To restore one, stop the backend and copy the backup over `database/freeparking.db`. |
-| `python -m database.create_admin <user> <email>` | Creates an administrator, or makes an existing account one |
-| `python -m prediction.import_history <file.csv>` | Imports historical parking records |
-| `python -m prediction.model` | Retrains the prediction model and prints its accuracy. Add `--source database` or `--source simulated` to choose the data. |
-
----
-
-## 7. Running the tests
-
-With the virtual environment active, inside the `freeparking` folder:
-
-Run: `python -m unittest discover tests -v`
-
-There are 46 tests, and the last line should say `OK`. They cover:
-- accounts, login lockout, sessions and two-step login
-- sensors, live counts and history
-- recommendations, check-ins, notifications and rewards
-- admin tools
-- backups
-- importing history and training the model
-
-Each test uses its own temporary database, so your data is never touched.
-
----
-
-## 8. Project structure
-
+## 6. Project structure
 The structure follows the design document's development view (section 4.2.3):
 
 ```
@@ -311,7 +146,7 @@ More detail on the backend (every endpoint, and how the layers fit together) is 
 
 ---
 
-## 9. How the implementation meets the design document
+## 7. How the implementation meets the design document
 
 | Design document item | Where it's implemented |
 |---|---|
@@ -320,7 +155,7 @@ More detail on the backend (every endpoint, and how the layers fit together) is 
 | FR-5: administrators maintain parking information | Admin Tools: lots, events, rewards and the model (`/admin/...`, admin-only) |
 | NFR-3.1.1: 60 fps, account info in under 2 s | Map drawn straight onto the canvas (text as textures, not widgets); live updates fetched on a background thread |
 | NFR-3.1.2: works on throttled Fast 3G | Small JSON responses, gzip compression, 10 s timeouts |
-| NFR-3.1.4: hourly backups, hashed passwords, encrypted communication | `scheduler` + `database/backup.py`; salted PBKDF2-SHA256; HTTPS (section 6) |
+| NFR-3.1.4: hourly backups, hashed passwords, encrypted communication | `scheduler` + `database/backup.py`; salted PBKDF2-SHA256; HTTPS (see backend/README.md) |
 | NFR-3.2.8: error message if the map fails to load | Map shows **OFFLINE** with a retry button; lots with silent sensors are flagged |
 | NFR-3.3.1 / 3.3.3: prediction in under 5 s, at least 75% accurate | The model loads once at startup. It is 77% accurate on held-out data, and the Admin page shows accuracy after each retraining. |
 | Security: MFA, password rules, strict admin access | Two-step login (TOTP), passwords need 8+ characters with a letter and a number, a 15-minute lockout after 5 failed tries, 12-hour admin sessions |
