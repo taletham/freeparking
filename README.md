@@ -33,66 +33,84 @@ No database server is needed. SQLite is built into Python, and the database file
 
 ## 2. Installation
 
+Each step below gives the exact command to type into a terminal, then press **Enter**. On Windows, use **PowerShell**.
+
 ### 2.1 Get the code
 
-```bash
-git clone https://github.com/taletham/freeparking.git
-cd freeparking
-```
+**If you have the ZIP file:** unzip it, then open a terminal inside the `freeparking` folder. That's the folder containing `README.md`, `mobile` and `backend`.
 
-(Or unzip the submitted ZIP file and open a terminal in the `freeparking` folder.)
+> **Tip (Windows):** open the `freeparking` folder in File Explorer, click the address bar, type `powershell`, and press Enter. A PowerShell window opens already inside the folder.
 
-### 2.2 Create and activate a virtual environment
+**If you're using GitHub instead:**
 
-**Windows (PowerShell)**
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-```
-> If PowerShell blocks the script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then try again.
-> In Command Prompt (cmd), use `venv\Scripts\activate.bat` instead.
+1. Run: `git clone https://github.com/taletham/freeparking.git`
+2. Run: `cd freeparking`
 
-**macOS / Linux**
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
+### 2.2 Create a virtual environment
 
-### 2.3 Install the dependencies
+A virtual environment is a private folder that holds this project's Python packages, so they don't mix with anything else on your computer. You create it once.
 
-```bash
-pip install -r requirements.txt
-```
+- **Windows:** run `python -m venv venv`
+- **macOS / Linux:** run `python3 -m venv venv`
+
+This makes a new folder called `venv` inside `freeparking`. Nothing is printed when it works.
+
+### 2.3 Activate the virtual environment
+
+Activating tells the terminal to use the project's private Python. **Do this every time you open a new terminal** for this project.
+
+- **Windows PowerShell:** run `.\venv\Scripts\Activate.ps1`
+- **Windows Command Prompt (cmd):** run `venv\Scripts\activate.bat`
+- **macOS / Linux:** run `source venv/bin/activate`
+
+When it works, the terminal prompt starts with `(venv)`.
+
+> **If PowerShell says "running scripts is disabled on this system":** run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, answer `Y`, then run `.\venv\Scripts\Activate.ps1` again. You only need to do this once per computer.
+
+### 2.4 Install the dependencies
+
+With the virtual environment active (you see `(venv)`):
+
+Run: `pip install -r requirements.txt`
+
+This downloads Kivy, FastAPI, scikit-learn and the other packages listed in `requirements.txt`. It takes a minute or two.
 
 ---
 
 ## 3. Running the application
 
-**Run every command from the project root folder (the one containing `mobile/` and `backend/`), with the virtual environment activated.**
+Before running anything, check two things:
+- the terminal is inside the `freeparking` folder
+- the prompt starts with `(venv)`; if it doesn't, repeat step 2.3
 
 ### Option A: One command (recommended for trying it out)
 
-```bash
-python -m mobile.main
-```
+Run: `python -m mobile.main`
 
-This opens the app and starts the backend automatically in the background. It is the same backend as in Option B, just started from inside the app. The first time, the backend creates `database/freeparking.db` and fills it with demo data.
+The app window opens. It also starts the backend automatically in the background, so nothing else is needed. The first time, the backend creates `database/freeparking.db` and fills it with demo data. Log in with one of the demo accounts in section 4.
+
+To quit, close the app window.
 
 ### Option B: Backend and app separately (how it would be deployed)
 
+This uses two terminals. Activate the virtual environment in both (step 2.3).
+
 **Terminal 1: start the backend**
-```bash
-uvicorn backend.main:app --reload
-```
-To check that it's running, open http://127.0.0.1:8000/docs. That page lists every endpoint and has a "Try it out" button for each one.
 
-**Terminal 2: start the app and point it at the backend** (activate the virtual environment in this terminal too)
+Run: `uvicorn backend.main:app --reload`
 
-| Shell | Commands |
-|---|---|
-| Windows PowerShell | `$env:FREEPARKING_API_URL = "http://127.0.0.1:8000"` then `python -m mobile.main` |
-| Windows cmd | `set FREEPARKING_API_URL=http://127.0.0.1:8000` then `python -m mobile.main` |
-| macOS / Linux | `FREEPARKING_API_URL=http://127.0.0.1:8000 python -m mobile.main` |
+Leave this terminal open; the backend runs until you press `Ctrl` + `C`. To check that it's working, open http://127.0.0.1:8000/docs in a browser. That page lists every endpoint and has a "Try it out" button for each one.
+
+**Terminal 2: start the app and connect it to that backend**
+
+- **Windows PowerShell:**
+  1. Run: `$env:FREEPARKING_API_URL = "http://127.0.0.1:8000"`
+  2. Run: `python -m mobile.main`
+- **Windows Command Prompt (cmd):**
+  1. Run: `set FREEPARKING_API_URL=http://127.0.0.1:8000`
+  2. Run: `python -m mobile.main`
+- **macOS / Linux:**
+  - Run: `FREEPARKING_API_URL=http://127.0.0.1:8000 python -m mobile.main`
 
 ---
 
@@ -153,13 +171,11 @@ The system is complete. To run for real, it only needs two kinds of real data: *
 
 ### 5.1 Connecting the lot sensors (live counts)
 
-1. Choose a secret key and start the backend with it:
-   ```powershell
-   $env:FREEPARKING_DEMO = "0"
-   $env:FREEPARKING_SENSOR_KEY = "a-long-random-secret"
-   uvicorn backend.main:app --host 0.0.0.0 --port 8000
-   ```
-2. Each sensor or gate counter sends readings, with the key in the `X-Sensor-Key` header. Two kinds of sensor are supported:
+1. Choose a secret key, then start the backend in live mode with it. In PowerShell, with the virtual environment active:
+   1. Run: `$env:FREEPARKING_DEMO = "0"`
+   2. Run: `$env:FREEPARKING_SENSOR_KEY = "a-long-random-secret"` (use your own secret)
+   3. Run: `uvicorn backend.main:app --host 0.0.0.0 --port 8000`
+2. Each sensor or gate counter sends readings, with the key in the `X-Sensor-Key` header. Two kinds of sensor are supported. A request looks like this:
    ```http
    POST /sensors/readings
    X-Sensor-Key: a-long-random-secret
@@ -185,10 +201,8 @@ Lot ids are on the Admin page, in the order of `data_files/lots.txt`. The capaci
 
 ### 5.2 Loading historical data (predictions)
 
-```bash
-python -m prediction.import_history past_records.csv
-python -m prediction.model
-```
+1. Run: `python -m prediction.import_history past_records.csv` (use the name of your CSV file)
+2. Run: `python -m prediction.model` (retrains the model on the imported data and prints its accuracy)
 
 The CSV needs these columns:
 - `timestamp`
@@ -202,10 +216,11 @@ Once the database holds **14 or more days** of history (imported or from sensors
 
 ### 5.3 First administrator in live mode
 
-A live database starts with no accounts. Create the first admin, which asks for a password:
-```bash
-python -m database.create_admin <username> <email>
-```
+A live database starts with no accounts, so create the first administrator:
+
+Run: `python -m database.create_admin <username> <email>`
+
+Replace `<username>` and `<email>` with real values, for example `python -m database.create_admin parkingadmin admin@sdstate.edu`. It then asks you to type a password twice.
 
 ---
 
@@ -229,11 +244,9 @@ All settings are environment variables. Every one is optional.
 | `FREEPARKING_HISTORY_INTERVAL_MINUTES` | `5` | How often a lot's count is saved to the history |
 | `FREEPARKING_SESSION_DAYS` / `FREEPARKING_ADMIN_SESSION_HOURS` | `7` / `12` | How long a login lasts, for users and for administrators |
 
-**HTTPS (NFR-3.2.4).** Uvicorn can serve HTTPS directly:
+**HTTPS (NFR-3.2.4).** Uvicorn can serve HTTPS directly. With a certificate (`cert.pem`) and its key (`key.pem`) in the project folder:
 
-```bash
-uvicorn backend.main:app --host 0.0.0.0 --port 443 --ssl-keyfile key.pem --ssl-certfile cert.pem
-```
+Run: `uvicorn backend.main:app --host 0.0.0.0 --port 443 --ssl-keyfile key.pem --ssl-certfile cert.pem`
 
 You can also put the backend behind a reverse proxy such as nginx or Caddy. Either way, set the app's `FREEPARKING_API_URL` to the `https://` address.
 
@@ -251,11 +264,11 @@ You can also put the backend behind a reverse proxy such as nginx or Caddy. Eith
 
 ## 7. Running the tests
 
-```bash
-python -m unittest discover tests -v
-```
+With the virtual environment active, inside the `freeparking` folder:
 
-There are 46 tests. They cover:
+Run: `python -m unittest discover tests -v`
+
+There are 46 tests, and the last line should say `OK`. They cover:
 - accounts, login lockout, sessions and two-step login
 - sensors, live counts and history
 - recommendations, check-ins, notifications and rewards
