@@ -1,5 +1,7 @@
 # FreeParKing
 
+**FreePar King Technologies Parking Tracker** — by Zeke Engelmann, Shirin Chang, Tessa Letham, and Caden Prince
+
 FreeParKing is an interactive campus parking system. It has three parts:
 
 - **A Kivy app** with a live campus map. Lots are colored by how full they are, and the app recommends a lot based on where you're going.
