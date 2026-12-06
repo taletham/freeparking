@@ -1,9 +1,14 @@
-#makes the historical parking data the prediction model learns from, and turns data into
-#the features the model uses.
+#gets the historical parking data the prediction model learns from, and turns it into the
+#features the model uses.
 #
-#we don't have real SDSU parking records, so generate_history() SIMULATES a fall semester of
-#hourly lot counts with realistic patterns. the real system would load recorded counts from
-#the database instead and keep everything else the same.
+#WHERE THE HISTORY COMES FROM (load_history):
+#  - "database":  real counts in the availability_history table. the lots' sensors add to it as they
+#                 report, and old records can be imported with:  python -m prediction.import_history file.csv
+#  - "simulated": until there are real records, generate_history() SIMULATES a fall semester of hourly
+#                 lot counts with realistic patterns (saved to prediction/data/parking_history.csv)
+#  - "auto" (default): the database once it holds at least MIN_REAL_HISTORY_DAYS of history, else simulated
+#
+#either way the history ends up as the same hourly table, so everything after that is identical.
 
 import os
 import random
@@ -11,14 +16,18 @@ from datetime import date, datetime, timedelta
 
 import pandas as pd
 
+from data import data_file
 from data.constants import PASS_TYPES
 from data.lots import load_lots
 
 HISTORY_FILE = os.path.join(os.path.dirname(__file__), "data", "parking_history.csv")
 
-SEMESTER_START = date(2026, 8, 24) #a Monday
+SEMESTER_START = date(2026, 8, 24) #a Monday (start of the SIMULATED semester)
 SEMESTER_WEEKS = 16
 MAX_HOURS_AHEAD = 3 #the model predicts 1, 2, and 3 hours into the future
+MIN_REAL_HISTORY_DAYS = 14 #how much real history "auto" needs before it stops using simulated data
+
+HISTORY_COLUMNS = ["timestamp", "lot_id", "pass_type", "total", "occupancy_rate", "event"]
 
 #how full (0 = empty, 1 = full) each kind of lot usually is, for each hour 0-23
 HOURLY_PATTERNS = {
@@ -102,7 +111,7 @@ def generate_history(seed=42):
     #one row per lot per hour for the whole semester
     rng = random.Random(seed)
 
-    lots = load_lots("data_files/lots.txt")
+    lots = load_lots(data_file("lots.txt"))
     for number, lot in enumerate(lots, start=1):
         lot["id"] = number
 
@@ -159,11 +168,77 @@ def generate_history(seed=42):
     return history
 
 
-def load_history(regenerate=False):
+def load_simulated_history(regenerate=False):
     if regenerate or not os.path.exists(HISTORY_FILE):
         return generate_history()
 
     return pd.read_csv(HISTORY_FILE, parse_dates=["timestamp"])
+
+
+#----- real history from the database -----
+
+def load_database_history():
+    #availability_history -> one row per lot per hour (the average of that hour's readings), with the
+    #lot's pass type and whether an event affected it. empty table if there are no records yet
+    from database.database import connect, init_db
+
+    init_db()
+    db = connect()
+
+    try:
+        readings = pd.read_sql_query(
+            "SELECT h.lot_id, h.timestamp, h.available, h.total, l.pass_type "
+            "FROM availability_history h JOIN lots l ON l.id = h.lot_id",
+            db
+        )
+        events = [dict(row) for row in db.execute("SELECT * FROM events")]
+
+        for event in events:
+            event["lot_ids"] = [row[0] for row in db.execute(
+                "SELECT lot_id FROM event_lots WHERE event_id = ?", (event["id"],)
+            )]
+    finally:
+        db.close()
+
+    if readings.empty:
+        return pd.DataFrame(columns=HISTORY_COLUMNS)
+
+    readings["timestamp"] = pd.to_datetime(readings["timestamp"]).dt.floor("h")
+    readings["occupancy_rate"] = (1 - readings["available"] / readings["total"]).clip(0, 1)
+
+    hourly = (
+        readings.groupby(["lot_id", "timestamp"])
+        .agg(pass_type=("pass_type", "first"), total=("total", "last"), occupancy_rate=("occupancy_rate", "mean"))
+        .reset_index()
+    )
+
+    hourly["event"] = [
+        int(any(event_affects(event, lot_id, when.to_pydatetime()) for event in events))
+        for lot_id, when in zip(hourly["lot_id"], hourly["timestamp"])
+    ]
+
+    return hourly[HISTORY_COLUMNS]
+
+
+def history_days(history):
+    if history.empty:
+        return 0
+
+    return (history["timestamp"].max() - history["timestamp"].min()).total_seconds() / 86400
+
+
+def load_history(source="auto", regenerate=False):
+    #returns (history, source used). see the top of this file for the sources
+    if source not in ("auto", "database", "simulated"):
+        raise ValueError(f"unknown history source: {source}")
+
+    if source in ("auto", "database"):
+        history = load_database_history()
+
+        if source == "database" or history_days(history) >= MIN_REAL_HISTORY_DAYS:
+            return history, "database"
+
+    return load_simulated_history(regenerate), "simulated"
 
 
 #----- features -----
@@ -203,24 +278,27 @@ def feature_frame(base):
 
 def build_training_samples(history):
     #pairs every hourly reading with the reading 1, 2 and 3 hours later for the same lot:
-    #"the lot was X% full at 9:00 -> it was Y% full at 11:00"
-    history = history.sort_values(["lot_id", "timestamp"]).reset_index(drop=True)
+    #"the lot was X% full at 9:00 -> it was Y% full at 11:00".
+    #pairs are matched by time, so hours missing from real data (a sensor was offline) are just skipped
+    history = history[HISTORY_COLUMNS].copy()
+    history["timestamp"] = pd.to_datetime(history["timestamp"])
     samples = []
 
     for hours_ahead in range(1, MAX_HOURS_AHEAD + 1):
-        later = history.groupby("lot_id").shift(-hours_ahead)
+        later = history[["lot_id", "timestamp", "occupancy_rate", "event"]].copy()
+        later["timestamp"] = later["timestamp"] - pd.Timedelta(hours=hours_ahead) #line it up with "now"
 
-        sample = pd.DataFrame({
-            "time_now": history["timestamp"],
-            "pass_type": history["pass_type"],
-            "total": history["total"],
-            "occupancy_now": history["occupancy_rate"],
-            "target_time": later["timestamp"],
+        pairs = history.merge(later, on=["lot_id", "timestamp"], suffixes=("", "_later"))
+
+        samples.append(pd.DataFrame({
+            "time_now": pairs["timestamp"],
+            "pass_type": pairs["pass_type"],
+            "total": pairs["total"],
+            "occupancy_now": pairs["occupancy_rate"],
+            "target_time": pairs["timestamp"] + pd.Timedelta(hours=hours_ahead),
             "hours_ahead": hours_ahead,
-            "event_at_target": later["event"],
-            "target_occupancy": later["occupancy_rate"],
-        })
-
-        samples.append(sample.dropna())
+            "event_at_target": pairs["event_later"],
+            "target_occupancy": pairs["occupancy_rate_later"],
+        }))
 
     return pd.concat(samples, ignore_index=True)

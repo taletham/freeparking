@@ -1,8 +1,12 @@
+from datetime import date, datetime
+
+from backend.errors import ServiceError
 from backend.repositories import user_repository
+from data.constants import PASS_TYPES
 
 
 def to_api_user(user):
-    #database row -> the "user" shape the app expects. never includes the password hash
+    #database row -> the "user" shape the app expects. never includes the password hash or MFA key
     if user["pass_type"]:
         parking_pass = {"type": user["pass_type"], "expiration_date": user["pass_expiration"]}
     else:
@@ -14,6 +18,7 @@ def to_api_user(user):
         "email": user["email"],
         "points": user["points"],
         "is_admin": bool(user["is_admin"]),
+        "mfa_enabled": bool(user["mfa_enabled"]),
         "parking_pass": parking_pass,
         "notification_preferences": {
             "lot_full": bool(user["notify_lot_full"]),
@@ -35,3 +40,34 @@ def update_notification_preferences(db, user, preferences):
     db.commit()
 
     return get_me(db, user)
+
+
+def set_parking_pass(db, user, pass_type, expiration_date):
+    #pass_type None/"" removes the pass
+    if not pass_type:
+        user_repository.set_parking_pass(db, user["id"], None, None)
+        db.commit()
+        return get_me(db, user)
+
+    if pass_type not in PASS_TYPES:
+        raise ServiceError(f"Pass type must be one of: {', '.join(PASS_TYPES)}.")
+
+    try:
+        expiration = datetime.strptime((expiration_date or "").strip(), "%Y-%m-%d").date()
+    except ValueError:
+        raise ServiceError("Expiration date must look like 2027-05-31.") from None
+
+    if expiration < date.today():
+        raise ServiceError("That parking pass has already expired.")
+
+    user_repository.set_parking_pass(db, user["id"], pass_type, expiration.isoformat())
+    db.commit()
+    return get_me(db, user)
+
+
+def valid_pass_type(user):
+    #the user's pass type if they have one that hasn't expired, otherwise None
+    if user and user["pass_type"] and (user["pass_expiration"] or "") >= date.today().isoformat():
+        return user["pass_type"]
+
+    return None

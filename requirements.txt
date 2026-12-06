@@ -1,7 +1,7 @@
 # mobile app
 kivy==2.3.2
 
-# backend
+# backend (the app also uses uvicorn to start the backend by itself)
 fastapi==0.165.0
 uvicorn==0.55.0
 

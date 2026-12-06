@@ -1,4 +1,5 @@
-#starting data put into a brand new database.
+#starting data put into a brand new database in DEMO MODE (FREEPARKING_DEMO=1, the default).
+#a real deployment (FREEPARKING_DEMO=0) starts with only the lots and buildings.
 #passwords are plain text HERE ONLY so the demo accounts are easy to read - they are
 #hashed before they go into the database (see database.seed)
 
@@ -35,16 +36,16 @@ USERS = [
 #  5 Frost Arena Lot, 6 13th Street Lot, 7 12th Avenue Lot, 8 McCrory Gardens Lot
 EVENTS = [
     {"name": "Jackrabbit Football Playoff Game", "days_from_today": 2,
-     "start_time": "13:00", "end_time": "17:00", "lot_ids": [1, 2, 3]},
+     "location": "Dana J. Dykhouse Stadium", "start_time": "13:00", "end_time": "17:00", "lot_ids": [1, 2, 3]},
 
     {"name": "Jackrabbit Basketball Game", "days_from_today": 5,
-     "start_time": "19:00", "end_time": "21:30", "lot_ids": [5, 4]},
+     "location": "Frost Arena", "start_time": "19:00", "end_time": "21:30", "lot_ids": [5, 4]},
 
     {"name": "Holiday Concert at the Performing Arts Center", "days_from_today": 8,
-     "start_time": "18:30", "end_time": "21:00", "lot_ids": [1]},
+     "location": "Oscar Larson Performing Arts Center", "start_time": "18:30", "end_time": "21:00", "lot_ids": [1]},
 
     {"name": "Winter Commencement", "days_from_today": 12,
-     "start_time": "10:00", "end_time": "13:00", "lot_ids": [5, 4, 1]},
+     "location": "Frost Arena", "start_time": "10:00", "end_time": "13:00", "lot_ids": [5, 4, 1]},
 ]
 
 REWARDS = [

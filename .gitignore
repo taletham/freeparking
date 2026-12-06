@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+venv/
+kivy_venv/
+.claude/
+
+# made when the backend runs (recreated automatically)
+database/freeparking.db
+database/backups/
+*.tmp

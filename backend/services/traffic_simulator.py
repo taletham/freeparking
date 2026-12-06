@@ -1,12 +1,18 @@
-#DEMO ONLY: moves simulated cars in and out of the lots so the app can show real-time updates.
-#in the real system, lot counts would come from sensors/gate counters at each lot instead.
+#DEMO MODE ONLY (FREEPARKING_DEMO=1): moves simulated cars in and out of the lots, standing in for the
+#lots' sensors so the app can show real-time updates without real hardware.
+#with FREEPARKING_DEMO=0 this does nothing, and counts only come from POST /sensors/readings.
+#
 #it runs whenever lot data is read (no background thread needed): it catches up on every
-#SIMULATION_STEP_SECONDS that passed since the last time.
+#SIMULATION_STEP_SECONDS that passed since the last time. simulated counts go through the same
+#availability_service.set_lot_count as real sensor counts (so lot-full alerts work in the demo),
+#but they are NOT saved to the history the prediction model learns from
 
 import random
 import threading
 import time
+from datetime import datetime
 
+from backend import config
 from backend.repositories import lot_repository
 
 SIMULATION_STEP_SECONDS = 2
@@ -19,11 +25,20 @@ _state = {"mode": "normal", "last_step": time.monotonic()}
 _lock = threading.Lock() #requests can arrive at the same time
 
 
+def is_running():
+    return config.DEMO_MODE
+
+
 def current_mode():
-    return _state["mode"]
+    return _state["mode"] if is_running() else "off"
 
 
 def simulate(db):
+    if not is_running():
+        return
+
+    from backend.services.availability_service import set_lot_count #imported here to avoid an import loop
+
     with _lock:
         now = time.monotonic()
         steps = int((now - _state["last_step"]) / SIMULATION_STEP_SECONDS)
@@ -33,19 +48,19 @@ def simulate(db):
 
         _state["last_step"] += steps * SIMULATION_STEP_SECONDS
         trend = TRAFFIC_TREND[_state["mode"]]
+        measured_at = datetime.now()
 
-        lots = lot_repository.list_all(db)
+        for lot in lot_repository.list_all(db):
+            available = lot["available"]
 
-        for _ in range(min(steps, 30)): #cap it so a long pause doesn't empty every lot
-            for lot in lots:
+            for _ in range(min(steps, 30)): #cap it so a long pause doesn't empty every lot
                 swing = max(1, round(lot["total"] * RANDOM_SWING))
                 change = random.randint(-swing, swing)
                 change += trend * max(1, round(lot["total"] * TREND_SPEED))
 
-                lot["available"] = max(0, min(lot["total"], lot["available"] + change))
+                available = max(0, min(lot["total"], available + change))
 
-        for lot in lots:
-            lot_repository.set_available(db, lot["id"], lot["available"])
+            set_lot_count(db, lot, available, measured_at, record_history=False)
 
         db.commit()
 

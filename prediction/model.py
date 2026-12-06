@@ -1,7 +1,13 @@
 #random forest model that predicts how full a parking lot will be 1-3 hours from now (FR-4).
 #
 #train it (also prints how accurate it is):   python -m prediction.model
-#remake the simulated data and retrain:        python -m prediction.model --new-data
+#  --source database    only learn from real history in the database
+#  --source simulated   only learn from the simulated semester
+#  (default: real history once there are at least 14 days of it, otherwise simulated - see data_processing.py)
+#remake the simulated data and retrain:        python -m prediction.model --source simulated --new-data
+#
+#a running backend picks up a newly trained model by itself, and also retrains on its own
+#every FREEPARKING_RETRAIN_INTERVAL_HOURS once there is real history (backend/services/scheduler.py)
 
 import json
 import os
@@ -15,14 +21,16 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, r2_score
 
 from prediction.data_processing import (
-    FEATURE_COLUMNS, MAX_HOURS_AHEAD, SEMESTER_START, event_affects, feature_frame,
-    load_history, build_training_samples
+    FEATURE_COLUMNS, MAX_HOURS_AHEAD, build_training_samples, event_affects, feature_frame,
+    history_days, load_history
 )
 
 MODEL_FILE = os.path.join(os.path.dirname(__file__), "parking_model.joblib")
 METRICS_FILE = os.path.join(os.path.dirname(__file__), "model_metrics.json")
 
-TEST_WEEKS = 3 #the last 3 weeks are held back to test the model on data it never saw
+TEST_WEEKS = 3 #the last 3 weeks are held back to test the model on data it never saw...
+TEST_FRACTION = 0.2 #...or the last 20% of the time span, if there's less than 6 weeks of history
+MIN_TRAINING_SAMPLES = 200
 ACCURACY_TOLERANCE = 0.10 #a prediction counts as "accurate" if it's within 10% of the lot's size
 
 
@@ -36,12 +44,24 @@ def make_model():
     )
 
 
-def train(regenerate_data=False):
-    history = load_history(regenerate=regenerate_data)
+def train(source="auto", regenerate_data=False, quiet=False):
+    history, used_source = load_history(source, regenerate=regenerate_data)
     samples = build_training_samples(history)
 
-    #train on the first weeks, test on the last weeks (like predicting the future)
-    test_start = pd.Timestamp(SEMESTER_START) + pd.Timedelta(weeks=16 - TEST_WEEKS)
+    if len(samples) < MIN_TRAINING_SAMPLES:
+        raise ValueError(
+            f"Not enough history to train on ({len(samples)} examples, need at least {MIN_TRAINING_SAMPLES}). "
+            "Import past records with: python -m prediction.import_history <file.csv>"
+        )
+
+    #train on the earlier data, test on the latest data (like predicting the future)
+    first, last = samples["time_now"].min(), samples["time_now"].max()
+
+    if history_days(history) >= TEST_WEEKS * 2 * 7:
+        test_start = last - pd.Timedelta(weeks=TEST_WEEKS)
+    else:
+        test_start = last - (last - first) * TEST_FRACTION
+
     train_samples = samples[samples["time_now"] < test_start]
     test_samples = samples[samples["time_now"] >= test_start]
 
@@ -54,6 +74,10 @@ def train(regenerate_data=False):
 
     metrics = {
         "trained_at": datetime.now().isoformat(timespec="seconds"),
+        "data_source": used_source,
+        "history_start": history["timestamp"].min().isoformat(),
+        "history_end": history["timestamp"].max().isoformat(),
+        "history_readings": len(history),
         "training_samples": len(train_samples),
         "test_samples": len(test_samples),
         "mean_absolute_error": round(float(mean_absolute_error(actual, predicted)), 4),
@@ -70,19 +94,33 @@ def train(regenerate_data=False):
     final_model = make_model()
     final_model.fit(feature_frame(samples), samples["target_occupancy"])
 
-    joblib.dump({"model": final_model, "features": FEATURE_COLUMNS}, MODEL_FILE, compress=3)
+    #write to a temporary file first, so a running backend never loads a half-written model
+    temporary = MODEL_FILE + ".tmp"
+    joblib.dump({"model": final_model, "features": FEATURE_COLUMNS}, temporary, compress=3)
+    os.replace(temporary, MODEL_FILE)
 
     with open(METRICS_FILE, "w") as file:
         json.dump(metrics, file, indent=2)
 
-    print_report(history, metrics)
+    if not quiet:
+        print_report(history, metrics)
+
     return metrics
 
 
+def get_metrics():
+    #the saved results of the last training run, or None if the model was never trained
+    if not os.path.exists(METRICS_FILE):
+        return None
+
+    with open(METRICS_FILE) as file:
+        return json.load(file)
+
+
 def print_report(history, metrics):
-    print(f"\nTrained on {len(history):,} hourly lot readings "
-          f"({history['timestamp'].min():%b %d} - {history['timestamp'].max():%b %d}).")
-    print(f"Tested on the last {TEST_WEEKS} weeks ({metrics['test_samples']:,} predictions):")
+    print(f"\nTrained on {len(history):,} hourly lot readings from {metrics['data_source']} history "
+          f"({history['timestamp'].min():%b %d, %Y} - {history['timestamp'].max():%b %d, %Y}).")
+    print(f"Tested on the most recent data ({metrics['test_samples']:,} predictions):")
     print(f"  accuracy (within 10% of lot size): {metrics['accuracy_within_10_percent']:.1%}"
           f"   <- NFR-3.3.3 requires at least 75%")
     print(f"  average error: {metrics['mean_absolute_error']:.1%} of lot size")
@@ -97,18 +135,20 @@ def print_report(history, metrics):
 
 #----- using the model -----
 
-_loaded = None
+_loaded = {"model": None, "modified": None}
 
 
 def load_model():
-    #loads the saved model once and keeps it in memory
-    global _loaded
+    #loads the saved model and keeps it in memory. if the file changes (the model was retrained),
+    #the new one is loaded on the next prediction
+    if not os.path.exists(MODEL_FILE):
+        raise FileNotFoundError("The prediction model hasn't been trained. Run: python -m prediction.model")
 
-    if _loaded is None:
-        if not os.path.exists(MODEL_FILE):
-            raise FileNotFoundError("The prediction model hasn't been trained. Run: python -m prediction.model")
+    modified = os.path.getmtime(MODEL_FILE)
 
-        _loaded = joblib.load(MODEL_FILE)
+    if _loaded["model"] is None or _loaded["modified"] != modified:
+        _loaded["model"] = joblib.load(MODEL_FILE)["model"]
+        _loaded["modified"] = modified
 
     return _loaded["model"]
 
@@ -147,4 +187,13 @@ def predict_availability(lot, now=None, hours=MAX_HOURS_AHEAD, events=()):
 
 
 if __name__ == "__main__":
-    train(regenerate_data="--new-data" in sys.argv)
+    chosen_source = "auto"
+
+    if "--source" in sys.argv:
+        chosen_source = sys.argv[sys.argv.index("--source") + 1]
+
+    try:
+        train(chosen_source, regenerate_data="--new-data" in sys.argv)
+    except ValueError as error:
+        print(error)
+        sys.exit(1)

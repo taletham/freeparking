@@ -23,5 +23,9 @@ class NotFoundError(ServiceError):
     status_code = 404
 
 
+class TooManyAttemptsError(ServiceError):
+    status_code = 429
+
+
 class ServiceUnavailableError(ServiceError):
     status_code = 503

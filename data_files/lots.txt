@@ -1,4 +1,4 @@
-#name, x, y, width, height, available, total, pass type   (capacities and pass types are mock demo data)
+#name, x, y, width, height, available, total, pass type   (capacities and pass types are sample values: correct them on the Admin page or here before the database is created)
 East Lot,2475,650,418,600,640,1200,Economy Commuter
 Stadium West Lot,1838,2200,142,625,210,500,Commuter
 Sanford Complex Lot,1995,2725,375,212,70,400,Commuter

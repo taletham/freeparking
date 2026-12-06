@@ -16,6 +16,18 @@ def create(db, name, description, points_required):
     return cursor.lastrowid
 
 
+def update(db, reward_id, name, description, points_required):
+    db.execute(
+        "UPDATE rewards SET name = ?, description = ?, points_required = ? WHERE id = ?",
+        (name, description, points_required, reward_id)
+    )
+
+
+def delete(db, reward_id):
+    #past redemptions keep their own copy of the name and points, so history isn't lost
+    db.execute("DELETE FROM rewards WHERE id = ?", (reward_id,))
+
+
 def add_redemption(db, user_id, reward, redemption_date):
     cursor = db.execute(
         "INSERT INTO redemptions (user_id, reward_id, reward_name, points_spent, date) VALUES (?, ?, ?, ?, ?)",

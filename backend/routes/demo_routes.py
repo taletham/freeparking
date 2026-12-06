@@ -1,4 +1,5 @@
-#DEMO ONLY: controls the simulated traffic (Ctrl+R in the app). remove for a real deployment
+#DEMO MODE ONLY (FREEPARKING_DEMO=1): controls the simulated traffic (Ctrl+R in the app).
+#with FREEPARKING_DEMO=0 these routes aren't added at all (see backend/main.py)
 
 from fastapi import APIRouter, Depends
 
