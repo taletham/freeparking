@@ -19,10 +19,11 @@ No database server is needed. SQLite is built into Python, and the database file
    - Run: `python -m venv venv`
    - This makes a new folder called `venv` inside `freeparking`.
 3. **Activate the virtual environment** (do this every time you open a new terminal for this project)
-   - PowerShell: run `.\venv\Scripts\Activate.ps1`
-   - Windows Command Prompt: run `venv\Scripts\activate.bat`
+   - If using PowerShell: run `.\venv\Scripts\Activate.ps1`
+   - If using Windows Command Prompt: run `venv\Scripts\activate.bat`
    - When it works, the terminal prompt starts with `(venv)`.
 4. **Install the dependencies**
+5. - move into the directory of the freeparking folder. Example: 'cd C:\Users\USERNAME\Downloads\freeparking'
    - With the virtual environment active, run: `pip install -r requirements.txt`
 
 ---
